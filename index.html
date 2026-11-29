@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오류 코드 찾기</title>
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오류 찾기">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+  :root{--bg:#f6f7f9;--fg:#1a1d21;--mut:#6b7280;--card:#fff;--ln:#d9dde3;--pri:#1d4ed8;--priT:#fff;--ok:#047857}
+  @media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#eceef1;--mut:#9aa1ab;--card:#1e2126;--ln:#343941;--pri:#5b8cff;--priT:#0b1020;--ok:#34d399}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0 auto;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,"Noto Sans KR",system-ui,sans-serif;padding:14px;max-width:480px}
+  h1{font-size:17px;margin:0 0 12px}
+  h2{font-size:14px;color:var(--mut);margin:18px 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .chip{padding:10px 14px;border:1px solid var(--ln);border-radius:20px;background:var(--card);color:var(--fg);font-size:16px;font-weight:600}
+  .chip.on{background:var(--pri);color:var(--priT);border-color:var(--pri)}
+  .disp{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+  .code{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .sub{color:var(--mut);font-size:13px;margin-top:4px}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .k{height:56px;font-size:24px;border:1px solid var(--ln);border-radius:12px;background:var(--card);color:var(--fg)}
+  .k:active{background:var(--ln)}
+  .btns{display:grid;gap:8px}
+  .go{display:block;height:50px;border:0;border-radius:12px;background:var(--pri);color:var(--priT);font-size:16px;font-weight:700;text-align:center;line-height:50px;text-decoration:none}
+  .go.alt{background:var(--card);color:var(--fg);border:1px solid var(--ln);font-weight:600}
+  .go.off{opacity:.4;pointer-events:none}
+  button.go{width:100%;font-family:inherit;line-height:normal}
+  .tip{color:var(--mut);font-size:13px;margin:6px 2px}
+  textarea,input,select{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--fg)}
+  textarea{height:110px;resize:vertical}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .out{font-size:15px;font-weight:600;word-break:break-all;background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:10px;margin-top:10px}
+  .ok{color:var(--ok);font-size:13px;margin-top:6px;min-height:18px}
+  .rec button{margin:0 6px 6px 0;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--fg);font-size:15px}
+</style>
+</head>
+<body>
+<h1>오류 코드 찾기 <span style="font-weight:400;color:var(--mut);font-size:13px">→ 오류 사전 입력용</span></h1>
+
+<div class="chips" id="chips"></div>
+<div class="disp"><div class="code" id="code">ORA-</div><div class="sub" id="sub">접두어를 고르고 번호를 누르세요</div></div>
+<div class="pad" id="pad"></div>
+
+<h2>① 자료 열기</h2>
+<div class="btns">
+  <a class="go off" id="aEn" target="_blank" rel="noopener">공식 페이지 열기</a>
+  <a class="go alt off" id="aG" target="_blank" rel="noopener">구글 검색</a>
+</div>
+<div class="tip">영어면 사파리 주소창 옆 Aa → "한국어로 번역"을 쓰세요.</div>
+
+<h2>② 페이지 내용 붙여넣기</h2>
+<textarea id="paste" placeholder="공식 페이지에서 전체 선택 → 복사 → 여기에 붙여넣기 (Cause/Action 또는 원인/조치가 있으면 자동으로 나눕니다)"></textarea>
+<div class="btns" style="margin-top:8px"><button class="go alt" id="bParse">자동 정리</button></div>
+
+<h2>③ 사전 입력값</h2>
+<div class="row">
+  <div><label>등급 (제안)</label><select id="fGr"><option>심각</option><option selected>주의</option><option>참고</option></select></div>
+  <div><label>처리</label><select id="fHd"><option>-</option><option>첫인자</option><option>뒤오류</option><option>부가</option></select></div>
+</div>
+<label>분류</label><input id="fCat">
+<label>한글 설명</label><input id="fDesc">
+<label>점검 시 확인할 점</label><input id="fChk">
+<div class="out" id="line"></div>
+<div class="btns" style="margin-top:8px"><button class="go" id="bCopy">한 줄 복사</button></div>
+<div class="ok" id="msg"></div>
+
+<h2>또는: Claude 앱에 맡기기</h2>
+<div class="btns"><button class="go alt" id="bPrompt">요청문 복사 (Claude 앱에 붙여넣기)</button></div>
+<div class="tip">Claude 앱이 공식 페이지와 구글을 직접 찾아 사전 한 줄을 만들어 줍니다.</div>
+
+<h2>최근 조회</h2>
+<div class="rec" id="rec"></div>
+
+<script>
+(function(){
+  var PREFIX=['ORA','CRS','TNS','PRCR','CLSR','CLSRSC','PRKC'];
+  var CAT={CRS:'CRS·클러스터',PRCR:'CRS·클러스터',CLSR:'CRS·클러스터',CLSRSC:'CRS·클러스터',PRKC:'CRS·클러스터',TNS:'네트워크·리스너',ORA:''};
+  var st={p:'ORA',n:''};
+  var $=function(i){return document.getElementById(i)};
+
+  function dictNo(p,n){var w=(p==='ORA'||p==='TNS')?5:4;n=n.replace(/^0+(?=\d)/,'');while(n.length<w)n='0'+n;return n}
+  function urlNo(n){n=n.replace(/^0+(?=\d)/,'');while(n.length<5)n='0'+n;return n}
+  function codeStr(){return st.p+'-'+dictNo(st.p,st.n)}
+  function offUrl(){return 'https://docs.oracle.com/en/error-help/db/'+st.p.toLowerCase()+'-'+urlNo(st.n)+'/'}
+
+  function setLink(el,href){if(href){el.href=href;el.classList.remove('off')}else{el.removeAttribute('href');el.classList.add('off')}}
+
+  function render(){
+    var ok=st.n.length>0;
+    $('code').textContent=st.p+'-'+(ok?dictNo(st.p,st.n):'');
+    $('sub').textContent=ok?'사전 표기':'접두어를 고르고 번호를 누르세요';
+    var u=ok?offUrl():'';
+    setLink($('aEn'),u);
+    setLink($('aG'),ok?'https://www.google.com/search?q='+encodeURIComponent('"'+codeStr()+'" oracle 원인 조치'):'');
+    Array.prototype.forEach.call($('chips').children,function(c){c.classList.toggle('on',c.textContent===st.p)});
+    if(ok&&!$('fCat').dataset.touched)$('fCat').value=CAT[st.p]||'';
+    line();
+  }
+
+  function line(){
+    if(!st.n){$('line').textContent='코드를 입력하세요';return}
+    $('line').textContent=[codeStr(),$('fGr').value,$('fHd').value,$('fCat').value.trim(),$('fDesc').value.trim(),$('fChk').value.trim()].join(' | ');
+  }
+
+  // ---- 붙여넣기 자동 정리 ----
+  var RE_C=/^(cause|원인)\s*[:：]?\s*(.*)$/i, RE_A=/^(action|조치|작업|행동|동작|대응)\s*[:：]?\s*(.*)$/i;
+  function parse(text){
+    var L=text.replace(/\r/g,'').split('\n').map(function(s){return s.trim()}).filter(Boolean);
+    var codeRe=new RegExp('^'+st.p+'[-\\s]?0*'+st.n.replace(/^0+/,'')+'\\b','i');
+    var iC=-1,iA=-1,i;
+    for(i=0;i<L.length;i++){if(iC<0&&RE_C.test(L[i]))iC=i;else if(iC>=0&&RE_A.test(L[i])){iA=i;break}}
+    var msg='',cause='',act='';
+    var iCode=-1;for(i=0;i<L.length&&(iC<0||i<iC);i++){if(codeRe.test(L[i])){iCode=i;break}}
+    var s=iCode>=0?iCode:-1;
+    // 메시지: 코드 줄(같은 줄에 ':' 뒤 내용이 있으면 그것) 또는 그 다음 줄
+    if(s>=0){var m=L[s].replace(codeRe,'').replace(/^\s*[:：\-]\s*/,'').trim();msg=m||(L[s+1]&&!RE_C.test(L[s+1])?L[s+1]:'')}
+    else if(iC>0){msg=L[iC-1]}
+    function body(from,to){var f=L[from].replace(/^(cause|원인|action|조치|작업|행동|동작|대응)\s*[:：]?\s*/i,'');var parts=f?[f]:[];for(var j=from+1;j<to&&j<L.length;j++){if(RE_C.test(L[j])||RE_A.test(L[j])||codeRe.test(L[j]))break;parts.push(L[j])}return parts.join(' ')}
+    if(iC>=0)cause=body(iC,iA>=0?iA:L.length);
+    if(iA>=0)act=body(iA,L.length);
+    return {msg:msg,cause:cause,act:act};
+  }
+  function cut(s,n){s=s.replace(/\s+/g,' ').trim();if(s.length<=n)return s;var d=s.search(/[.。]\s/);if(d>10&&d<n)return s.slice(0,d+1);return s.slice(0,n-1)+'…'}
+  function isNone(s){return !s||/^(none|n\/a|없음|해당 없음|없습니다)\.?$/i.test(s.trim())}
+  function grade(t){
+    var tl=t.toLowerCase();
+    if(/fatal|evict|corrupt|abort|internal error|crash|terminated|offline|lost|치명|축출|손상|중단|내부 오류|강제 종료|오프라인|유실/.test(tl))return '심각';
+    if(/informational|joined or left|completed|started|정보|완료|시작되었|참가했거나/.test(tl))return '참고';
+    return '주의';
+  }
+
+  $('bParse').onclick=function(){
+    if(!st.n){$('msg').textContent='먼저 코드를 입력하세요';return}
+    var r=parse($('paste').value);
+    if(!r.msg&&!r.cause&&!r.act){$('msg').textContent='Cause/원인 문구를 찾지 못했습니다. 직접 입력해 주세요.';return}
+    $('fDesc').value=cut(r.msg||r.cause,80);
+    $('fChk').value=cut(isNone(r.act)?r.cause:r.act,100);
+    $('fGr').value=isNone(r.act)&&/join|left|complet|start|참가|완료/.test((r.cause+r.msg).toLowerCase())?'참고':grade(r.msg+' '+r.cause+' '+r.act);
+    $('msg').textContent='정리했습니다. 등급은 제안이니 확인하세요.';
+    line();
+  };
+
+  // ---- 복사 ----
+  function copy(text,okMsg){
+    function fb(){var t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.focus();t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(t);$('msg').textContent=ok?okMsg:'복사 실패: 아래 글자를 길게 눌러 복사하세요'}
+    try{navigator.clipboard.writeText(text).then(function(){$('msg').textContent=okMsg},fb)}catch(e){fb()}
+  }
+  $('bCopy').onclick=function(){line();copy($('line').textContent,'복사했습니다')};
+  $('bPrompt').onclick=function(){
+    if(!st.n){$('msg').textContent='먼저 코드를 입력하세요';return}
+    var c=codeStr();
+    copy('오라클 오류 '+c+' 을(를) 공식 문서(docs.oracle.com error-help)와 구글 검색으로 찾아서, 아래 형식의 한 줄로 만들어줘. 한글로, 간결하게.\n형식: 코드 | 등급(심각/주의/참고) | 처리(-/첫인자/뒤오류/부가) | 분류 | 한글 설명 | 점검 시 확인할 점\n예: CRS-1607 | 심각 | - | CRS·클러스터 | 노드가 클러스터에서 축출됨 | 축출 대상 노드, 원인, OS·CRS 로그\n등급은 근거를 한 줄로 덧붙여줘.','요청문을 복사했습니다. Claude 앱에 붙여넣으세요');
+  };
+
+  ['fGr','fHd','fDesc','fChk'].forEach(function(i){$(i).addEventListener('input',line);$(i).addEventListener('change',line)});
+  $('fCat').addEventListener('input',function(){$('fCat').dataset.touched='1';line()});
+
+  PREFIX.forEach(function(p){var b=document.createElement('button');b.className='chip';b.textContent=p;b.onclick=function(){st.p=p;st.n='';delete $('fCat').dataset.touched;$('fCat').value=CAT[p]||'';render()};$('chips').appendChild(b)});
+  ['1','2','3','4','5','6','7','8','9','지움','0','←'].forEach(function(k){
+    var b=document.createElement('button');b.className='k';b.textContent=k;
+    b.onclick=function(){if(k==='지움')st.n='';else if(k==='←')st.n=st.n.slice(0,-1);else if(st.n.length<5)st.n+=k;render()};
+    $('pad').appendChild(b)});
+
+  var recent=[];try{recent=JSON.parse(localStorage.getItem('rec')||'[]')}catch(e){}
+  function drawRec(){
+    $('rec').innerHTML='';
+    if(!recent.length){$('rec').innerHTML='<span class="sub">없음</span>';return}
+    recent.forEach(function(r){var b=document.createElement('button');b.textContent=r.p+'-'+dictNo(r.p,r.n);b.onclick=function(){st.p=r.p;st.n=r.n;render()};$('rec').appendChild(b)});
+  }
+  ['aEn','aG'].forEach(function(id){$(id).addEventListener('click',function(){
+    if(!st.n)return;
+    recent=recent.filter(function(r){return !(r.p===st.p&&r.n===st.n)});
+    recent.unshift({p:st.p,n:st.n});recent=recent.slice(0,8);
+    try{localStorage.setItem('rec',JSON.stringify(recent))}catch(e){}
+    drawRec();
+  })});
+  render();drawRec();
+  // 오프라인용 (https 에서만 동작, 실패해도 앱은 정상)
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')}catch(e){}
+})();
+</script>
+</body>
+</html>
